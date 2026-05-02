@@ -2,201 +2,211 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Fuego vs Agua REALISTA 🔥💧</title>
+<title>Fuego vs Agua ULTRA 🔥💧</title>
 
 <style>
 body {
     margin: 0;
-    background: linear-gradient(#0f0f1a, #1a1a2e);
-    color: white;
-    font-family: Arial;
-    text-align: center;
-}
-
-h1 {
-    margin: 10px;
+    overflow: hidden;
+    background: #0a0a12;
 }
 
 canvas {
-    background: #111;
     display: block;
-    margin: auto;
-    border-radius: 10px;
-    box-shadow: 0 0 20px rgba(0,0,0,0.8);
 }
 
-/* CONTROLES */
-.controls {
+/* JOYSTICK */
+.joystick {
     position: fixed;
-    bottom: 10px;
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-}
-
-.group {
-    display: flex;
-    gap: 10px;
-    padding: 10px;
-}
-
-button {
-    width: 65px;
-    height: 65px;
+    bottom: 30px;
+    left: 30px;
+    width: 120px;
+    height: 120px;
     border-radius: 50%;
-    border: none;
-    font-size: 20px;
-    background: rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.1);
+}
+
+.stick {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: rgba(255,255,255,0.4);
+    border-radius: 50%;
+    left: 35px;
+    top: 35px;
+}
+
+.jump {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
     color: white;
+    font-size: 20px;
 }
 </style>
 </head>
 
 <body>
 
-<h1>🔥💧 Fuego vs Agua</h1>
+<canvas id="game"></canvas>
 
-<canvas id="game" width="800" height="400"></canvas>
-
-<div class="controls">
-    <div class="group">
-        <button ontouchstart="keys.l1=true" ontouchend="keys.l1=false">⬅️</button>
-        <button ontouchstart="keys.r1=true" ontouchend="keys.r1=false">➡️</button>
-        <button ontouchstart="keys.j1=true" ontouchend="keys.j1=false">🔥</button>
-    </div>
-
-    <div class="group">
-        <button ontouchstart="keys.l2=true" ontouchend="keys.l2=false">⬅️</button>
-        <button ontouchstart="keys.r2=true" ontouchend="keys.r2=false">➡️</button>
-        <button ontouchstart="keys.j2=true" ontouchend="keys.j2=false">💧</button>
-    </div>
+<div class="joystick" id="joy">
+    <div class="stick" id="stick"></div>
 </div>
+
+<button class="jump" ontouchstart="jump=true" ontouchend="jump=false">⬆</button>
 
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
 let gravity = 0.6;
-let friction = 0.8;
+let friction = 0.9;
 
-let keys = {};
+let moveX = 0;
+let jump = false;
 
-// PERSONAJES (más "humanos")
-let p1 = {x:100,y:300,w:25,h:50,dx:0,dy:0,color:"red",onGround:false};
-let p2 = {x:200,y:300,w:25,h:50,dx:0,dy:0,color:"cyan",onGround:false};
+// PERSONAJE
+let p = {
+    x:100,
+    y:300,
+    w:30,
+    h:60,
+    dx:0,
+    dy:0,
+    onGround:false,
+    frame:0
+};
 
-let platforms = [
-    {x:0,y:370,w:800,h:30},
-    {x:200,y:300,w:120,h:15},
-    {x:400,y:250,w:120,h:15},
-    {x:600,y:200,w:120,h:15}
-];
-
+// ENEMIGOS
 let enemies = [
-    {x:300,y:340,w:20,h:20,dir:1},
-    {x:500,y:340,w:20,h:20,dir:-1}
+    {x:400,y:350,w:40,h:40,dir:1},
+    {x:700,y:350,w:40,h:40,dir:-1}
 ];
 
-function control(p, left, right, jump) {
-    if (keys[left]) p.dx -= 0.5;
-    if (keys[right]) p.dx += 0.5;
+// SUELO
+let ground = canvas.height - 50;
 
-    if (keys[jump] && p.onGround) {
+// JOYSTICK
+let joy = document.getElementById("joy");
+let stick = document.getElementById("stick");
+
+joy.addEventListener("touchmove", e => {
+    let rect = joy.getBoundingClientRect();
+    let x = e.touches[0].clientX - rect.left - 60;
+    moveX = x / 40;
+});
+
+joy.addEventListener("touchend", () => {
+    moveX = 0;
+    stick.style.left = "35px";
+});
+
+// FÍSICA
+function update() {
+    p.dx += moveX * 0.5;
+    p.dx *= friction;
+
+    if (jump && p.onGround) {
         p.dy = -12;
         p.onGround = false;
     }
-}
 
-function physics(p) {
     p.dy += gravity;
-    p.dx *= friction;
 
     p.x += p.dx;
     p.y += p.dy;
 
-    p.onGround = false;
+    if (p.y + p.h > ground) {
+        p.y = ground - p.h;
+        p.dy = 0;
+        p.onGround = true;
+    }
 
-    platforms.forEach(pl => {
-        if (p.x < pl.x + pl.w &&
-            p.x + p.w > pl.x &&
-            p.y < pl.y + pl.h &&
-            p.y + p.h > pl.y) {
-
-            p.y = pl.y - p.h;
-            p.dy = 0;
-            p.onGround = true;
-        }
-    });
-
-    if (p.x < 0) p.x = 0;
-    if (p.x + p.w > canvas.width) p.x = canvas.width - p.w;
+    // animación caminar
+    if (Math.abs(p.dx) > 0.5) p.frame += 0.2;
 }
 
+// ENEMIGOS
 function updateEnemies() {
     enemies.forEach(e => {
         e.x += e.dir * 2;
-        if (e.x < 100 || e.x > 700) e.dir *= -1;
+        if (e.x < 200 || e.x > canvas.width - 200) e.dir *= -1;
     });
 }
 
-function collision(p) {
-    enemies.forEach(e => {
-        if (p.x < e.x + e.w &&
-            p.x + p.w > e.x &&
-            p.y < e.y + e.h &&
-            p.y + p.h > e.y) {
-            p.x = 100;
-            p.y = 300;
-            p.dy = 0;
-        }
-    });
-}
-
-// DIBUJO PERSONAJE (forma humana simple)
-function drawCharacter(p) {
-    ctx.fillStyle = p.color;
+// DIBUJO PERSONAJE
+function drawPlayer() {
+    let x = p.x;
+    let y = p.y;
 
     // cabeza
+    ctx.fillStyle = "#ffccaa";
     ctx.beginPath();
-    ctx.arc(p.x + p.w/2, p.y + 10, 8, 0, Math.PI*2);
+    ctx.arc(x+15,y+10,10,0,Math.PI*2);
     ctx.fill();
 
-    // cuerpo
-    ctx.fillRect(p.x + p.w/2 - 3, p.y + 18, 6, 20);
+    // ojos
+    ctx.fillStyle = "black";
+    ctx.fillRect(x+10,y+8,3,3);
+    ctx.fillRect(x+17,y+8,3,3);
 
-    // piernas
-    ctx.fillRect(p.x + 2, p.y + 35, 5, 15);
-    ctx.fillRect(p.x + p.w - 7, p.y + 35, 5, 15);
+    // cuerpo
+    ctx.fillStyle = "red";
+    ctx.fillRect(x+10,y+20,10,25);
+
+    // piernas animadas
+    let offset = Math.sin(p.frame) * 5;
+    ctx.fillRect(x+5,y+45+offset,5,15);
+    ctx.fillRect(x+20,y+45-offset,5,15);
+
+    // brazos
+    ctx.fillRect(x+5,y+25,5,10);
+    ctx.fillRect(x+20,y+25,5,10);
 }
 
-function draw() {
+// ENEMIGOS CON PINCHOS
+function drawEnemy(e) {
+    ctx.fillStyle = "purple";
+    ctx.fillRect(e.x,e.y,e.w,e.h);
+
+    // pinchos
+    ctx.fillStyle = "white";
+    for (let i=0;i<5;i++) {
+        ctx.beginPath();
+        ctx.moveTo(e.x + i*8, e.y);
+        ctx.lineTo(e.x + i*8 +4, e.y-10);
+        ctx.lineTo(e.x + i*8 +8, e.y);
+        ctx.fill();
+    }
+
+    // cara malvada
+    ctx.fillStyle = "black";
+    ctx.fillRect(e.x+8,e.y+10,5,5);
+    ctx.fillRect(e.x+25,e.y+10,5,5);
+    ctx.fillRect(e.x+10,e.y+25,20,5);
+}
+
+// LOOP
+function loop() {
     ctx.clearRect(0,0,canvas.width,canvas.height);
 
-    // plataformas
-    ctx.fillStyle = "#888";
-    platforms.forEach(p => ctx.fillRect(p.x,p.y,p.w,p.h));
-
-    // enemigos
-    ctx.fillStyle = "purple";
-    enemies.forEach(e => ctx.fillRect(e.x,e.y,e.w,e.h));
-
-    drawCharacter(p1);
-    drawCharacter(p2);
-}
-
-function loop() {
-    control(p1,"l1","r1","j1");
-    control(p2,"l2","r2","j2");
-
-    physics(p1);
-    physics(p2);
-
+    update();
     updateEnemies();
 
-    collision(p1);
-    collision(p2);
+    // suelo
+    ctx.fillStyle = "#333";
+    ctx.fillRect(0,ground,canvas.width,50);
 
-    draw();
+    drawPlayer();
+    enemies.forEach(drawEnemy);
 
     requestAnimationFrame(loop);
 }
