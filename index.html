@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Fuego vs Agua Touch 🔥💧</title>
+<style>
+body {
+    margin: 0;
+    background: #111;
+    color: white;
+    text-align: center;
+    font-family: Arial;
+}
+
+canvas {
+    background: #222;
+    display: block;
+    margin: auto;
+    border: 2px solid white;
+}
+
+/* CONTROLES */
+.controls {
+    position: fixed;
+    bottom: 10px;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+}
+
+.control-group {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+}
+
+button {
+    width: 60px;
+    height: 60px;
+    font-size: 20px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255,255,255,0.2);
+    color: white;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🔥💧 Fuego vs Agua (Touch)</h2>
+
+<canvas id="game" width="800" height="400"></canvas>
+
+<div class="controls">
+    <!-- FUEGO -->
+    <div class="control-group">
+        <button ontouchstart="keys.fLeft=true" ontouchend="keys.fLeft=false">⬅️</button>
+        <button ontouchstart="keys.fRight=true" ontouchend="keys.fRight=false">➡️</button>
+        <button ontouchstart="keys.fJump=true" ontouchend="keys.fJump=false">🔥</button>
+    </div>
+
+    <!-- AGUA -->
+    <div class="control-group">
+        <button ontouchstart="keys.wLeft=true" ontouchend="keys.wLeft=false">⬅️</button>
+        <button ontouchstart="keys.wRight=true" ontouchend="keys.wRight=false">➡️</button>
+        <button ontouchstart="keys.wJump=true" ontouchend="keys.wJump=false">💧</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let gravity = 0.5;
+
+let keys = {};
+
+let p1 = {x:50,y:300,w:30,h:30,dx:0,dy:0,color:"red",type:"fire",onGround:false};
+let p2 = {x:100,y:300,w:30,h:30,dx:0,dy:0,color:"cyan",type:"water",onGround:false};
+
+let platforms = [
+    {x:0,y:370,w:800,h:30},
+    {x:200,y:300,w:120,h:20},
+    {x:400,y:250,w:120,h:20}
+];
+
+let hazards = [
+    {x:300,y:350,w:100,h:20,type:"water"},
+    {x:500,y:350,w:100,h:20,type:"fire"}
+];
+
+let enemies = [
+    {x:250,y:270,w:25,h:25,dir:1},
+    {x:450,y:220,w:25,h:25,dir:-1}
+];
+
+function move(p, left, right, jump) {
+    if (keys[left]) p.dx = -3;
+    else if (keys[right]) p.dx = 3;
+    else p.dx = 0;
+
+    if (keys[jump] && p.onGround) {
+        p.dy = -10;
+        p.onGround = false;
+    }
+}
+
+function physics(p) {
+    p.dy += gravity;
+    p.x += p.dx;
+    p.y += p.dy;
+
+    p.onGround = false;
+
+    platforms.forEach(pl => {
+        if (p.x < pl.x + pl.w &&
+            p.x + p.w > pl.x &&
+            p.y < pl.y + pl.h &&
+            p.y + p.h > pl.y) {
+
+            p.y = pl.y - p.h;
+            p.dy = 0;
+            p.onGround = true;
+        }
+    });
+}
+
+function hazardsCheck(p) {
+    hazards.forEach(h => {
+        if (p.x < h.x + h.w &&
+            p.x + p.w > h.x &&
+            p.y < h.y + h.h &&
+            p.y + p.h > h.y) {
+
+            if (p.type !== h.type) reset(p);
+        }
+    });
+}
+
+function reset(p) {
+    p.x = 50;
+    p.y = 300;
+    p.dy = 0;
+}
+
+function enemyUpdate() {
+    enemies.forEach(e => {
+        e.x += e.dir * 2;
+        if (e.x < 200 || e.x > 500) e.dir *= -1;
+    });
+}
+
+function enemyHit(p) {
+    enemies.forEach(e => {
+        if (p.x < e.x + e.w &&
+            p.x + p.w > e.x &&
+            p.y < e.y + e.h &&
+            p.y + p.h > e.y) {
+            reset(p);
+        }
+    });
+}
+
+function draw(obj, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+}
+
+function loop() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    move(p1,"fLeft","fRight","fJump");
+    move(p2,"wLeft","wRight","wJump");
+
+    physics(p1);
+    physics(p2);
+
+    enemyUpdate();
+
+    hazardsCheck(p1);
+    hazardsCheck(p2);
+
+    enemyHit(p1);
+    enemyHit(p2);
+
+    platforms.forEach(p => draw(p,"white"));
+    hazards.forEach(h => draw(h, h.type==="fire"?"red":"blue"));
+    enemies.forEach(e => draw(e,"purple"));
+
+    draw(p1,p1.color);
+    draw(p2,p2.color);
+
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
